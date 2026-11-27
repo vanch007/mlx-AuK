@@ -4,7 +4,6 @@
   <a href="https://vanch007.github.io/mlx-AuK/"><img src="https://img.shields.io/badge/Live_Demo-GitHub_Pages-5865F2?style=for-the-badge&logo=github" alt="Live Demo"></a>
   <a href="https://github.com/vanch007/mlx-AuK"><img src="https://img.shields.io/badge/GitHub-vanch007%2Fmlx--AuK-black?style=for-the-badge&logo=github" alt="GitHub"></a>
   <a href="https://huggingface.co/vanch007/AuK-Flash-MLX"><img src="https://img.shields.io/badge/%F0%9F%A4%97%20HuggingFace-AuK--Flash--MLX-blue?style=for-the-badge" alt="HuggingFace"></a>
-  <a href="https://huggingface.co/vanch007/AuK-Flash-MLX-8bit"><img src="https://img.shields.io/badge/%F0%9F%A4%97%20HuggingFace-8--Bit_Quantized-green?style=for-the-badge" alt="HuggingFace 8bit"></a>
   <a href="https://github.com/ml-explore/mlx"><img src="https://img.shields.io/badge/Apple_Silicon-Native_MLX-orange?style=for-the-badge&logo=apple" alt="Apple Silicon"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-purple?style=for-the-badge" alt="License"></a>
 </p>
@@ -12,29 +11,27 @@
 **MLX-AuK** is the native Apple Silicon port of [Tencent-Hunyuan/AuK](https://github.com/Tencent-Hunyuan/AuK) (arXiv:2609.08936), an all-in-one 1.5B speech foundation model capable of zero-shot text-to-speech, speech editing, paralinguistic modification, enhancement, and voice separation through unified natural language instructions.
 
 This repository provides:
-1. **Native MLX Model Architectures**: MMDiT Transformer (`Flux2Edit`), Flow-Matching (`CFMEdit`), Causal `BigVGANFlowVAE`, and Thinker feature extraction.
-2. **Apple Silicon 8-Bit Quantization**: Group-wise affine quantization reducing weights by **90.1%** (5.7GB → 0.56GB) with zero memory swapping on 16GB/18GB Mac devices.
-3. **Context-Adaptive Temporal Anchoring**: Proprietary anchoring engine that eliminates attention degradation in long-audio lyric/content editing tasks.
-4. **Official Demo A/B Comparison Board**: Standalone web UI comparing all **62 official benchmark samples** across 5 task families side-by-side with real-time RTF metrics.
+1. **Native MLX inference**: Qwen2.5-Omni-3B thinker (audio tower + text model), Flux2Edit transformer, flow-matching sampler and BigVGAN-Flow VAE. PyTorch is used only for audio resampling and the Hugging Face processor.
+2. **Parity checks against the official PyTorch code** (`scripts/parity.py`).
+3. **Optional instruction anchoring** for content edits (`anchor_edits=True`; not part of upstream, off by default).
+4. **Demo A/B board** with 62 official demo scenarios. Its stored samples and timing badges were produced with the upstream PyTorch MPS engine, not with the MLX code in this repository.
 
 ---
 
-## ⚡ Performance Benchmark on Apple Silicon
+## ✅ Parity with upstream (fp32, same weights and inputs)
 
-Benchmarked on Apple Silicon M-series unified memory architecture (10.0s target audio, 4-step DMD distillation):
+| Component | Check | Relative L2 error |
+| :--- | :--- | :--- |
+| VAE | encode / decode | 7e-7 / 1e-5 |
+| Transformer | one velocity, with / without prompt and masked frames | 1e-6 – 5e-6 |
+| Sampler | 4 guided Euler steps | 6e-6 |
+| Text/audio encoder | fused 36-layer condition, incl. a 19 s clip | 7e-6 – 3e-5 |
 
-| Model Variant / Runtime | 4-Step Sampling Latency | Real-Time Factor (RTF) | Generation Speed | Backbone Memory |
-| :--- | :--- | :--- | :--- | :--- |
-| **PyTorch MPS Baseline** | 3.820s | 0.3820 | 2.61x real-time | 5.70 GB |
-| **Native MLX (FP32/BF16)** | **0.992s** | **0.0992** | **10.08x real-time** | 5.70 GB |
-| **Native MLX (8-Bit Quantized)** | **1.022s** | **0.1022** | **9.79x real-time** | **0.56 GB (-90.1%)** |
-| **Native MLX (4-Bit Quantized)** | **1.003s** | **0.1003** | **9.97x real-time** | **0.32 GB (-94.3%)** |
-
-> **Key Takeaway**: Native MLX eliminates PyTorch Metal barrier synchronizations and CPU-GPU dispatch latency, pushing end-to-end 10-second audio generation under **1.0 second**.
+Speed is not yet benchmarked on an idle machine. An earlier table in this README reported MLX real-time factors that this repository had no code to produce; it has been removed.
 
 ---
 
-## 🎯 Supported Task Families (100% Parity)
+## 🎯 Upstream Task Families
 
 | Task Family | Capabilities |
 | :--- | :--- |
@@ -52,71 +49,44 @@ Benchmarked on Apple Silicon M-series unified memory architecture (10.0s target 
 AuK-Flash uses a 4-step DMD distilled flow-matching recipe with CFG strictly locked to 0.0. When editing long singing or speech clips (>10s), abstract global prompts such as `Replace "X" with "Y" in the lyrics` often fail because the model relies heavily on the acoustic latent prior of the original recording, re-generating the unedited lyrics.
 
 ### Solution
-`mlx_auk.anchoring` automatically inspects spoken transcripts and dynamically synthesizes temporal context windows (e.g. `把歌词中的“当恩怨搁一半”改成“当笑容搁一半”。`), giving the MMDiT attention layers localized grounding:
+With `anchor_edits=True` (off by default), `mlx_auk.anchoring` inspects spoken transcripts and dynamically synthesizes temporal context windows (e.g. `把歌词中的“当恩怨搁一半”改成“当笑容搁一半”。`), giving the MMDiT attention layers localized grounding:
 - **Sample `vocaledit-zh-2`**: Whisper ASR confirms successful vocal rewrite from `當恩怨過一半` to **`當笑容`**!
 - **Sample `vocaledit-zh-1`**: Whisper ASR confirms successful replacement of `寂寞` with **`瘋狂`** singing vibrato!
 
 ---
 
-## 📦 Hugging Face Weights
+## 📦 Weights
 
-Pre-converted MLX safetensors for both **AuK-Flash** and **AuK-Base** are hosted directly on Hugging Face:
+| Folder under `models/` | Hugging Face repository | Size |
+| :--- | :--- | :--- |
+| `AuK-Base-bf16` | [mlx-community/AuK-bf16](https://huggingface.co/mlx-community/AuK-bf16) | 3.35 GB |
+| `Qwen2.5-Omni-3B-Thinker-bf16` | [mlx-community/Qwen2.5-Omni-3B-Thinker-bf16](https://huggingface.co/mlx-community/Qwen2.5-Omni-3B-Thinker-bf16) | 7.46 GB |
 
-| Model Variant | Description | Hugging Face Repository | Backbone Size | Sampling Steps / CFG |
-| :--- | :--- | :--- | :--- | :--- |
-| **AuK-Flash (Native MLX)** | 4-step distilled student for ultra-fast generation | [vanch007/AuK-Flash-MLX](https://huggingface.co/vanch007/AuK-Flash-MLX) | 5.70 GB | 4 steps (CFG=0.0) |
-| **AuK-Flash-8bit** | 8-bit quantized Flash for 16GB Macs | [vanch007/AuK-Flash-MLX-8bit](https://huggingface.co/vanch007/AuK-Flash-MLX-8bit) | **0.56 GB** | 4 steps (CFG=0.0) |
-| **AuK-Base (Native MLX)** | Full foundational model for high-fidelity generation & editing | [vanch007/AuK-Base-MLX](https://huggingface.co/vanch007/AuK-Base-MLX) | 5.70 GB | 32 steps (CFG=2.0) |
-| **AuK-Base-8bit** | 8-bit quantized Base model | [vanch007/AuK-Base-MLX-8bit](https://huggingface.co/vanch007/AuK-Base-MLX-8bit) | **0.56 GB** | 32 steps (CFG=2.0) |
+The DiT and VAE are MIT. The encoder is under the **Qwen Research License** (non-commercial), so the pipeline is research-only.
+
+> ⚠️ Do not use the earlier `vanch007/AuK-*-MLX-8bit` uploads: they contain no transformer blocks (the quantisation script saved a randomly initialised model).
 
 ---
 
 ## 🚀 Quickstart
 
-### 1. Installation
-
 ```bash
-# Clone the repository
-git clone https://github.com/vanch007/mlx-AuK.git
-cd mlx-AuK
-
-# Install dependencies
-pip install mlx soundfile numpy torch torchaudio transformers huggingface_hub
+pip install mlx soundfile numpy torch torchaudio transformers qwen-omni-utils huggingface_hub
 ```
-
-### 2. Python Inference API
 
 ```python
 from mlx_auk.infer import AukInfer, save_audio
 
-# Automatically loads local Native MLX weights or downloads from Hugging Face
-# Automatically loads AuK-Flash (4-step distilled) by default
-infer = AukInfer(variant="flash")
-
-# Or load the full AuK-Base foundation model (32-step high-fidelity generation)
-# infer = AukInfer(variant="base")
-
-# 1. Zero-shot Voice Cloning
-messages = [
-    {
-        "role": "user",
-        "content": [
-            {"type": "text", "text": "Say the following with the same voice: \"Hello from Apple Silicon MLX!\""},
-            {"type": "audio", "audio": "assets/demo_assets/zs-tts-1-input.wav"}
-        ]
-    }
-]
-
-wav, sr, metrics = infer.generate(messages, audio="assets/demo_assets/zs-tts-1-input.wav", gen_seconds=4.0)
-save_audio(wav, sr, "output_clone.wav")
-print(f"Generated {metrics['audio_duration']:.2f}s audio in {metrics['latency']:.2f}s (RTF: {metrics['rtf']:.3f})")
+infer = AukInfer()  # loads the two folders under models/
+messages = [{"role": "user", "content": [
+    {"type": "text", "text": 'Say the following with the same voice: "Hello from Apple Silicon."'},
+    {"type": "audio", "audio": "reference.wav"},
+]}]
+wav, sr, metrics = infer.generate(messages, gen_seconds=3.0, seed=42)
+save_audio(wav, sr, "output.wav")
 ```
 
-### 3. Running 8-Bit Quantization
-
-```bash
-python scripts/quantize_mlx.py
-```
+Optional in-memory quantisation: `AukInfer(encoder_bits=8, dit_bits=8)` (not yet quality-checked).
 
 ---
 
@@ -127,7 +97,7 @@ You can directly experience and test all 62 samples in your browser without clon
 👉 **[https://vanch007.github.io/mlx-AuK/](https://vanch007.github.io/mlx-AuK/)**
 
 ### 💻 Running Locally
-Launch the local web comparison board to listen to all 62 official demo samples side-by-side with MLX outputs:
+Launch the local web comparison board to listen to all 62 official demo samples side-by-side with locally generated outputs (from the upstream PyTorch engine):
 
 ```bash
 python scripts/serve_demo.py 8765
@@ -136,23 +106,35 @@ python scripts/serve_demo.py 8765
 Open your browser at: **[http://localhost:8765/web/index.html](http://localhost:8765/web/index.html)**
 
 Features:
-- **3-Track Synchronous Audio Player**: Reference Input, Official AuK Output, and Local MLX-AuK Output.
+- **3-Track Synchronous Audio Player**: Reference Input, Official AuK Output, and the locally generated output.
 - **Diff Markup Highlighting**: Exact visual diff tagging for `+ Add`, `- Delete`, and `Replace` tasks.
-- **RTF & Latency Badges**: Verified benchmark metrics on each sample card.
+- **RTF & Latency Badges**: measured with the upstream PyTorch MPS engine, not with the MLX code here.
 
 ---
 
-## 🧪 Running Automated Unit Tests
+## 📊 Benchmark (AuK Base, bf16)
+
+In [mlx-tts-benchmarks](https://vanch007.github.io/mlx-tts-benchmarks/), Seed-TTS-Eval sample of 30 clips per language: English WER 0.61 %, SIM 0.744; Chinese CER 1.27 %, SIM 0.798. Real-time factor about 3 (32 steps with guidance, on a Mac with other load). Arabic digits inside Chinese text are often misread; spell numbers out.
+
+---
+
+## 🧪 Tests
 
 ```bash
-python tests/test_base_model.py
-python tests/test_anchoring.py
-python tests/test_quantization.py
-python tests/test_dit.py
-python tests/test_cfm.py
-python tests/test_vae.py
-python tests/test_isolation.py
+python -m pytest
 ```
+
+Parity needs the official sources and both weight folders:
+
+```bash
+git clone https://github.com/Tencent-Hunyuan/AuK third_party/AuK
+```
+
+```bash
+python scripts/parity.py vae
+```
+
+(also `dit` and `thinker`)
 
 ---
 
