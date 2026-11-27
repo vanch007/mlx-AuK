@@ -11,6 +11,7 @@ import time
 from pathlib import Path
 
 import mlx.core as mx
+import mlx.nn as nn
 import numpy as np
 import soundfile as sf
 
@@ -24,6 +25,12 @@ from .vae.vae import BigVGANFlowVAE
 ROOT = Path(__file__).resolve().parents[2]
 FLASH_T_GRID = [0.0, 0.07612049579620361, 0.2928932309150696, 0.6173166036605835, 1.0]
 NO_PROMPT_TAG = "|<no_prompt_audio>|"
+
+
+def quantize_transformer(model: Flux2Edit, bits: int, group_size: int = 64) -> None:
+    """Quantise the linear layers inside the transformer blocks; embeddings and output stay as stored."""
+    nn.quantize(model, group_size=group_size, bits=bits,
+                class_predicate=lambda name, module: isinstance(module, nn.Linear) and "transformer_blocks." in name)
 
 
 def estimate_spoken_duration(ref_seconds: float, ref_text: str, gen_text: str, speed: float = 1.0) -> float:
@@ -51,15 +58,14 @@ class AukInfer:
         weights = mx.load(str(model_dir / "dit.safetensors"))
         self.layer_weights = weights.pop("layer_weights")
         self.layer_scale = weights.pop("layer_scale")
+        weights = {k.removeprefix("transformer."): v for k, v in weights.items()}
         self.transformer = Flux2Edit(Flux2EditConfig())
-        self.transformer.load_weights(
-            [(k.removeprefix("transformer."), v) for k, v in weights.items()], strict=True
-        )
-        if dit_bits:
-            import mlx.nn as nn
-
-            nn.quantize(self.transformer, group_size=64, bits=dit_bits,
-                        class_predicate=lambda n, m: isinstance(m, nn.Linear) and "blocks." in n)
+        quantization = config.get("quantization")
+        if quantization:  # pre-quantised folder (scripts/quantize.py)
+            quantize_transformer(self.transformer, quantization["bits"], quantization["group_size"])
+        self.transformer.load_weights(list(weights.items()), strict=True)
+        if dit_bits and not quantization:
+            quantize_transformer(self.transformer, dit_bits)
         self.vae = BigVGANFlowVAE(BigVGANConfig())
         self.vae.load_weights(str(model_dir / "vae.safetensors"), strict=True)
         self.thinker = load_thinker(thinker_dir, quantize_bits=encoder_bits)

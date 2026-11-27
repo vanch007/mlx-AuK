@@ -64,7 +64,9 @@ With `anchor_edits=True` (off by default), `mlx_auk.anchoring` inspects spoken t
 
 The DiT and VAE are MIT. The encoder is under the **Qwen Research License** (non-commercial), so the pipeline is research-only.
 
-> ⚠️ Do not use the earlier `vanch007/AuK-*-MLX-8bit` uploads: they contain no transformer blocks (the quantisation script saved a randomly initialised model).
+8-bit transformers (1.65 GB each, same encoder): [vanch007/AuK-Base-MLX-8bit](https://huggingface.co/vanch007/AuK-Base-MLX-8bit) and [vanch007/AuK-Flash-MLX-8bit](https://huggingface.co/vanch007/AuK-Flash-MLX-8bit), loaded with `AukInfer(model_dir=...)`. Make them with `python scripts/quantize.py <bf16 dir> <output dir>`.
+
+> ⚠️ Copies of those two repositories downloaded before 2026-11-27 are unusable (no transformer blocks); download again.
 
 ---
 
