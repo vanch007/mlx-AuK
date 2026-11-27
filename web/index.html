@@ -6,7 +6,7 @@
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>MLX-AuK vs 官方原版 Demo 全量对比与 RTF 评测看板</title>
+  <title>AuK 官方 Demo 对比看板（本地 PyTorch MPS 样本）</title>
   <style>
     :root {
       --bg: #0d1117;
@@ -591,12 +591,17 @@
 
   <header class="header">
     <div class="title-row">
-      <span class="badge-primary">Apple Silicon MLX</span>
-      <h1>MLX-AuK 官方 Demo 全量对比与 RTF 评测看板</h1>
+      <span class="badge-primary">Apple Silicon · PyTorch MPS 样本</span>
+      <h1>AuK 官方 Demo 对比看板</h1>
     </div>
     <p class="subtitle">
-      1:1 复刻腾讯混元 AuK 统一语音大模型。在本地 Apple Silicon (128GB Unified Memory) 跑通
-      auk-project.github.io 全部 5 大分类家族、16 个功能组的 62 个完整测试样本，提供参考输入原音频、官方原版输出与 MLX-AuK 本地生成音频的无缝 A/B 对比试听。
+      在本地 Apple Silicon (128GB Unified Memory) 上运行腾讯混元 AuK，覆盖
+      auk-project.github.io 全部 5 大分类家族、16 个功能组的 62 个完整测试样本，提供参考输入原音频、官方原版输出与本地生成音频的 A/B 对比试听。
+    </p>
+    <p class="subtitle" style="border:1px solid #d29922; border-radius:8px; padding:10px 14px; color:#e3b341;">
+      说明（2026-11-27）：本页的“本地”音频、耗时和 RTF 都由<b>上游 PyTorch 代码在 MPS 上生成</b>，<b>不是</b>本仓库的 MLX 推理代码。
+      现在的纯 MLX 版见 GitHub 仓库的 README，尚未用它重新生成本页样本。<br>
+      Note: the local audio, latency and RTF on this page come from the upstream PyTorch code on MPS, not from this repository's MLX code.
     </p>
     <div class="repo-links">
       <a href="https://github.com/vanch007/mlx-AuK" target="_blank" class="repo-btn github-btn">
@@ -604,36 +609,39 @@
         GitHub 源码仓库 (vanch007/mlx-AuK)
       </a>
       <a href="https://huggingface.co/vanch007/AuK-Flash-MLX" target="_blank" class="repo-btn hf-btn">
-        🤗 Flash 权重 (5.7GB)
+        🤗 Flash MLX bf16 (3.4GB)
       </a>
       <a href="https://huggingface.co/vanch007/AuK-Base-MLX" target="_blank" class="repo-btn hf-btn">
-        🤗 Base 权重 (5.7GB)
+        🤗 Base MLX bf16 (3.4GB)
       </a>
       <a href="https://huggingface.co/vanch007/AuK-Flash-MLX-8bit" target="_blank" class="repo-btn hf-btn">
-        🗜️ 8-Bit 量化版
+        🗜️ Flash 8-bit
+      </a>
+      <a href="https://huggingface.co/vanch007/AuK-Base-MLX-8bit" target="_blank" class="repo-btn hf-btn">
+        🗜️ Base 8-bit
       </a>
     </div>
 
     <div class="stats-bar">
       <div class="stat-pill">
         <span class="stat-val">62 / 62</span>
-        <span class="stat-label">官方用例 100% 通过</span>
+        <span class="stat-label">官方用例已生成样本</span>
       </div>
       <div class="stat-pill">
         <span class="stat-val">Flash: 0.542 / Base: 4.85</span>
-        <span class="stat-label">全量双模型 RTF (Flash超实时 / Base高保真)</span>
+        <span class="stat-label">PyTorch MPS 实测 RTF</span>
       </div>
       <div class="stat-pill">
         <span class="stat-val">1.85x</span>
-        <span class="stat-label">端到端超实时生成倍速</span>
+        <span class="stat-label">PyTorch MPS Flash 生成倍速</span>
       </div>
       <div class="stat-pill">
         <span class="stat-val">双轨同步</span>
-        <span class="stat-label">官方原版与 MLX 编辑同步切轨</span>
+        <span class="stat-label">官方原版与本地编辑同步切轨</span>
       </div>
       <div class="stat-pill">
-        <span class="stat-val">Metal GPU</span>
-        <span class="stat-label">Apple Silicon 原生加速</span>
+        <span class="stat-val">PyTorch MPS</span>
+        <span class="stat-label">本页样本的推理后端</span>
       </div>
     </div>
   </header>
@@ -651,9 +659,9 @@
         <span>🎧 试听对比模式:</span>
       </div>
       <div class="view-pill-group">
-        <button class="view-pill-btn active" id="btn-mode-all" onclick="switchViewMode('all')">全量 4 轨并列对比 (原音 + 官方原版 + MLX-Flash + MLX-Base)</button>
-        <button class="view-pill-btn flash" id="btn-mode-flash" onclick="switchViewMode('flash')">⚡ 仅 MLX-Flash 对比 (4步极速)</button>
-        <button class="view-pill-btn base" id="btn-mode-base" onclick="switchViewMode('base')">🎯 仅 MLX-Base 对比 (32步高保真)</button>
+        <button class="view-pill-btn active" id="btn-mode-all" onclick="switchViewMode('all')">全量 4 轨并列对比 (原音 + 官方原版 + 本地 Flash + 本地 Base)</button>
+        <button class="view-pill-btn flash" id="btn-mode-flash" onclick="switchViewMode('flash')">⚡ 仅本地 Flash 对比 (4步极速)</button>
+        <button class="view-pill-btn base" id="btn-mode-base" onclick="switchViewMode('base')">🎯 仅本地 Base 对比 (32步高保真)</button>
       </div>
     </div>
 
@@ -674,7 +682,7 @@
         <a href="https://huggingface.co/vanch007/AuK-Flash-MLX-8bit" target="_blank">🗜️ 8-Bit 量化模型</a>
       </p>
       <p>
-        MLX-AuK · Native Apple Silicon Audio Foundation Model ·
+        MLX-AuK · 本页样本由上游 PyTorch MPS 生成 ·
         <a href="https://github.com/Tencent-Hunyuan/AuK" target="_blank">Upstream Tencent-Hunyuan/AuK</a> ·
         <a href="https://auk-project.github.io/" target="_blank">官方演示站</a>
       </p>
@@ -941,7 +949,7 @@
 
         let flashSlotHtml = '<div class="audio-slot">' +
           '<div class="slot-header-row">' +
-            '<span class="slot-title mlx-flash">⚡ [本项目] MLX Flash (4步极速) <span id="mlx-tag-' + sample.id + '" style="font-size:11px; color:#7ee787; font-weight:normal;">' + (defaultTrackLabel ? '('+defaultTrackLabel+')' : '') + '</span></span>' +
+            '<span class="slot-title mlx-flash">⚡ [本地 PyTorch] Flash (4步极速) <span id="mlx-tag-' + sample.id + '" style="font-size:11px; color:#7ee787; font-weight:normal;">' + (defaultTrackLabel ? '('+defaultTrackLabel+')' : '') + '</span></span>' +
             '<span class="slot-meta-badge flash">RTF ' + m.rtf.toFixed(3) + ' · ' + m.latency.toFixed(2) + 's</span>' +
           '</div>' +
           '<audio controls preload="metadata" src="' + flashUrl + '?_t=' + sessionTime + '" id="audio-mlx-flash-' + sample.id + '"></audio>' +
@@ -957,7 +965,7 @@
           let mbText = mb ? ('RTF ' + mb.rtf.toFixed(3) + ' · ' + mb.latency.toFixed(2) + 's') : '高保真 32步';
           baseSlotHtml = '<div class="audio-slot">' +
             '<div class="slot-header-row">' +
-              '<span class="slot-title mlx-base">🎯 [本项目] MLX Base (高保真 32步) <span id="mlx-base-tag-' + sample.id + '" style="font-size:11px; color:#79c0ff; font-weight:normal;">' + (defaultTrackLabel ? '('+defaultTrackLabel+')' : '') + '</span></span>' +
+              '<span class="slot-title mlx-base">🎯 [本地 PyTorch] Base (高保真 32步) <span id="mlx-base-tag-' + sample.id + '" style="font-size:11px; color:#79c0ff; font-weight:normal;">' + (defaultTrackLabel ? '('+defaultTrackLabel+')' : '') + '</span></span>' +
               '<span class="slot-meta-badge base">' + mbText + '</span>' +
             '</div>' +
             '<audio controls preload="metadata" src="' + baseUrl + '?_t=' + sessionTime + '" id="audio-mlx-base-' + sample.id + '"></audio>' +
@@ -1022,7 +1030,7 @@
 
           flashSlotHtml = '<div class="audio-slot">' +
             '<div class="slot-header-row">' +
-              '<span class="slot-title mlx-flash">⚡ [本项目] MLX Flash (4步极速 · 双路分离)</span>' +
+              '<span class="slot-title mlx-flash">⚡ [本地 PyTorch] Flash (4步极速 · 双路分离)</span>' +
               '<span class="slot-meta-badge flash">RTF ' + m.rtf.toFixed(3) + ' · ' + m.latency.toFixed(2) + 's</span>' +
             '</div>' +
             '<div style="font-size:11px; color:#7ee787; font-weight:600; margin-top:2px; margin-bottom:2px;">🎙️ 音路 1 (Output1 · 内容分离)</div>' +
@@ -1034,7 +1042,7 @@
           let mbText = mb ? ('RTF ' + mb.rtf.toFixed(3) + ' · ' + mb.latency.toFixed(2) + 's') : '高保真 32步';
           baseSlotHtml = '<div class="audio-slot">' +
             '<div class="slot-header-row">' +
-              '<span class="slot-title mlx-base">🎯 [本项目] MLX Base (高保真 32步 · 双路分离)</span>' +
+              '<span class="slot-title mlx-base">🎯 [本地 PyTorch] Base (高保真 32步 · 双路分离)</span>' +
               '<span class="slot-meta-badge base">' + mbText + '</span>' +
             '</div>' +
             '<div style="font-size:11px; color:#79c0ff; font-weight:600; margin-top:2px; margin-bottom:2px;">🎙️ 音路 1 (Output1 · 内容分离)</div>' +
